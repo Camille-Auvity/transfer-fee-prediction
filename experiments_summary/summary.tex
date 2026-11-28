@@ -1,0 +1,172 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[hidelinks, colorlinks=true, linkcolor=black, urlcolor=NavyBlue]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{float}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{}{0em}{}
+\setlist[itemize]{topsep=2pt, itemsep=1pt, parsep=0pt}
+
+\title{\vspace{-1.3cm}\textbf{Bilan : exploration de nouvelles features}\\[1mm]
+\large Elo national, Elo de club, note individuelle par joueur}
+\author{Branche \texttt{feature/national-team-elo} --- Transfer Fee Valuation Engine}
+\date{\today}
+
+\begin{document}
+\maketitle
+\vspace{-1cm}
+
+\noindent\textbf{Objectif.} Tester si des données externes (résultats de matchs
+internationaux, matchs de clubs, compositions d'équipe) peuvent améliorer notre
+modèle XGBoost au-delà du pipeline principal. \textbf{Méthode} : même modèle, mêmes
+hyperparamètres à chaque fois, on ajoute juste une colonne, et on compare sur le même
+jeu de test chronologique (jamais touché pendant la construction des features).
+
+\section{Trois pistes testées}
+
+\subsection{1. Elo de l'équipe nationale du joueur --- \textcolor{ForestGreen}{\textbf{Gagnant}}}
+
+\textbf{But.} Tester si la réputation / visibilité d'un joueur international ---
+via la force de sa sélection nationale --- explique une partie du prix payé,
+au-delà de ses seules statistiques de club. Idée reprise d'une étude académique
+sur la valorisation des transferts (Poli, Besson \& Ravenel, 2024), citée dans
+notre rapport principal.
+
+\textbf{Calcul.} On récupère l'historique complet des matchs internationaux
+(source GitHub mise à jour mensuellement, 1872 à aujourd'hui, environ 50~000
+matchs) et on les rejoue \emph{un par un, dans l'ordre chronologique}. Chaque
+sélection démarre à 1500 points. Après chaque match, les deux notes sont mises
+à jour selon : (i) le résultat (victoire/nul/défaite), (ii) l'écart entre ce
+résultat et ce qu'on attendait vu les deux notes avant le match (formule
+logistique standard de l'Elo --- une surprise fait bouger beaucoup plus de
+points qu'un résultat prévisible), (iii) l'écart de buts (large victoire =
+plus de points), (iv) l'importance du match via un ``K-factor'' (Coupe du
+Monde > qualifications > amical), et (v) l'avantage du terrain (+100 points,
+sauf terrain neutre). On conserve tout l'historique dans le temps (pas
+seulement la note actuelle) : pour chaque transfert, on va chercher la note du
+pays du joueur \emph{à la date exacte du transfert}, jamais une date future,
+pour ne pas tricher.
+
+\textbf{Résultat.} 100\% de couverture (tous les joueurs ont une nationalité
+reconnue). Gain cohérent sur \emph{toutes} les métriques testées : $R^2$
+0.825$\to$0.826, erreur médiane 37.45\%$\to$37.13\%, part des transferts
+prédits à $\pm$20\% 25.98\%$\to$26.65\%.
+
+\subsection{2. Elo des clubs vendeur et acheteur --- \textcolor{BurntOrange}{\textbf{Mitigé, pas retenu}}}
+
+\textbf{But.} Aller plus loin que la sélection nationale : la littérature
+académique pointe plutôt le pouvoir économique et sportif des \emph{clubs}
+comme facteur explicatif des prix de transfert. Hypothèse testée : ça
+pourrait expliquer le biais par championnat qu'on avait détecté dans notre
+analyse d'erreurs (La Liga sous-paie, la Premier League paie proche du juste
+prix).
+
+\textbf{Calcul.} Exactement la même méthode Elo, appliquée cette fois aux
+matchs de clubs (ligue domestique, coupe nationale, coupe internationale ---
+environ 79~000 matchs, en excluant des lignes mal étiquetées ``équipe
+nationale'' dans le même fichier). Deux notes sont attachées à chaque
+transfert : celle du club vendeur et celle du club acheteur, chacune à la
+date du transfert.
+
+\textbf{Limite découverte en cours de route.} Ces données de matchs de clubs
+ne couvrent vraiment qu'à partir de 2012 (contre 1872 pour les sélections
+nationales) : 36,6\% des clubs vendeurs et 27,5\% des clubs acheteurs n'ont
+donc aucun historique pour les transferts les plus anciens.
+
+\textbf{Résultat.} On a testé 5 combinaisons (club seul, club acheteur seul,
+club vendeur seul, national + club, national + club acheteur). Aucune ne bat
+l'Elo national seul sur toutes les métriques à la fois : le club acheteur
+porte un peu de signal réel, le club vendeur quasiment aucun --- probablement
+à cause du trou de couverture ci-dessus, qui ajoute du bruit.
+
+\subsection{3. Note individuelle par joueur --- \textcolor{BrickRed}{\textbf{Négatif, abandonné}}}
+
+\textbf{But.} Pousser l'idée à son terme : au lieu de la force d'une équipe
+(nationale ou de club), une vraie note \emph{par joueur}, qui capterait sa
+contribution individuelle plutôt que celle du collectif autour de lui ---
+ce qui semblait, a priori, la variable la plus directement liée au prix d'un
+transfert.
+
+\textbf{Calcul.} Technique différente de l'Elo, car un joueur ne joue pas
+``contre'' un autre joueur comme deux équipes s'affrontent : impossible de
+réutiliser directement la même formule. On emprunte plutôt une technique du
+basket/hockey, le \emph{plus-minus ajusté} : pour chaque match (environ
+81~000 matchs de clubs), on regarde qui était sur le terrain de chaque côté
+(à partir des compositions d'équipe, 3,2 millions de lignes, 102~000 joueurs
+distincts), et on fait une régression ridge (fortement régularisée, car des
+coéquipiers qui jouent toujours ensemble sont très corrélés) qui essaie
+d'isoler la contribution marginale de chaque joueur à l'écart de buts de son
+équipe --- tous les autres joueurs sur le terrain étant pris en compte
+simultanément. Ça donne un coefficient par joueur.
+
+\textbf{Caveat assumé.} Par souci de rapidité, on a testé une version
+simplifiée : une seule note calculée sur \emph{toute} la carrière du joueur,
+pas recalculée au fil du temps comme l'Elo. Ça crée volontairement une fuite
+d'information (la note d'un joueur ``voit'' des matchs joués après le
+transfert qu'on essaie de prédire), donc un résultat artificiellement
+optimiste. L'idée : si même cette version trichée en notre faveur ne montre
+aucun signal, pas la peine de construire la version correcte (recalculée
+dans le temps, sans fuite) qui serait bien plus lourde à développer.
+
+\textbf{Résultat.} 97,8\% de couverture. Même avec la triche en sa faveur,
+\textbf{aucun gain} : seule, la note fait pire que le modèle actuel (erreur
+médiane 38,17\% contre 37,45\%) ; combinée à l'Elo national, elle n'apporte
+rien de plus (37,16\% contre 37,13\%, dans le bruit statistique). Nos
+features existantes (buts/90, passes déc./90, sélections, âge) captent
+apparemment déjà l'essentiel de cette information.
+
+\clearpage
+\section{Résultats en graphiques}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\linewidth]{figures/experiments_summary_error.png}
+\caption{Erreur médiane de toutes les variantes testées (zoom, sans Transfermarkt
+seul à 47.1\% pour que les écarts entre nos propres variantes restent lisibles).
+La ligne pointillée marque la baseline actuelle.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\linewidth]{figures/experiments_summary_r2.png}
+\caption{Même comparaison, cette fois sur le $R^2$ (log fee). Remarque : le
+classement n'est pas le même qu'avec l'erreur médiane ci-dessus --- certaines
+combinaisons de club Elo ont un meilleur $R^2$ mais une moins bonne erreur
+médiane, signe que les gains au-delà de l'Elo national sont marginaux et peu
+stables d'une métrique à l'autre.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{figures/experiments_summary_coverage.png}
+\caption{Couverture de chaque donnée externe --- la faible couverture du club Elo
+explique en grande partie pourquoi il n'apporte pas de gain net.}
+\end{figure}
+
+\section*{Verdict}
+Sur les trois pistes, \textbf{seule l'Elo national apporte un gain propre et
+cohérent} --- modeste, mais réel. Ça confirme ce qu'on soupçonnait déjà dans le
+rapport principal : le modèle est proche du plafond atteignable avec ce type de
+données ; le facteur limitant n'est plus l'algorithme ni les features faciles à
+ajouter, mais l'information qui nous manque structurellement (situation financière
+des clubs, clauses contractuelles...).
+
+\vspace{2mm}
+\noindent\textbf{Décision à prendre en groupe} : intègre-t-on l'Elo national dans
+le pipeline officiel (petit gain, mais propre), ou reste-t-on sur la version actuelle ?
+
+\vspace{2mm}
+\noindent\textit{Rien n'a été fusionné dans \texttt{main} : tout ce travail est sur
+la branche \texttt{feature/national-team-elo}, isolé du pipeline principal.}
+
+\end{document}

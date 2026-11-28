@@ -1,0 +1,5 @@
+Model,MAE (log_spread),RMSE (log_spread),R2,Median Fee % Error
+XGBoost (+ national Elo + player rating),0.507,0.6521,0.2903,37.1584
+XGBoost (+ national Elo),0.5074,0.6537,0.2868,37.1322
+XGBoost (current features),0.5086,0.655,0.284,37.451
+XGBoost (+ player rating only),0.5103,0.6557,0.2824,38.1661
