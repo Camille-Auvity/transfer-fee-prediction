@@ -54,16 +54,18 @@ Camille Auvity \quad Martin Loeul \quad Nils Quentin \quad Alexis Delisle \quad 
 Football clubs, agents and investors routinely use Transfermarkt's crowd\nobreakdash-sourced
 market value as a quick, free estimate of what a transfer should cost. We build a
 \textbf{pricing engine} that corrects this naive estimate using machine learning,
-trained on 16{,}439 transfers (2005--2026) from the Transfermarkt panel. Modelling
+trained on 16{,}439 transfers (2005--2026) from the Transfermarkt panel, enriched
+with an Elo rating of the player's national team. Modelling
 the log fee\slash value ratio with a tuned XGBoost model, evaluated strictly
 out\nobreakdash-of\nobreakdash-sample on the most recent 20\% of transfers, we
-raise $R^2$ on the log fee from 0.738 (Transfermarkt alone) to 0.825, cut the
-median pricing error from 47.1\% to 37.5\%, and beat the naive benchmark on
-60.2\% of test transfers --- consistently across every period of the two-year
+raise $R^2$ on the log fee from 0.738 (Transfermarkt alone) to 0.826, cut the
+median pricing error from 47.1\% to 37.1\%, and beat the naive benchmark on
+60.8\% of test transfers --- consistently across every period of the two-year
 test window. We also show where the product should \emph{not} be trusted:
 goalkeepers and transfers to Spanish clubs remain structurally mispriced, and
-two natural refinements (error calibration, a neural network with club
-embeddings) failed to close that gap.
+four natural refinements (error calibration, a neural network with club
+embeddings, a club-level Elo, and an individual player rating) each failed to
+close that gap further.
 \end{abstract}
 
 % ======================================================================
@@ -225,12 +227,28 @@ on the table. Consistent with their findings that contract length and recent
 form are first-order drivers, our own feature set includes both (years to
 contract expiration, last-12-month performance); McHale and Holmes (2022) is
 the closest machine-learning precedent, estimating transfer fees with
-gradient boosting rather than linear regression. A further avenue we did not
-pursue is the ``sporting level'' adjustment used by Poli et al. (2024), who weight a
-player's minutes by the strength of the opposition faced; a dataset such as
-the historical international results panel on Kaggle
-(\href{https://www.kaggle.com/datasets/martj42/international-football-results-from-1872-to-2017}{\texttt{martj42/international-football-results}})
-could support a similar feature in future work.
+gradient boosting rather than linear regression. Poli et al. (2024) also
+weight a player's minutes by the ``sporting level'' of the opposition faced;
+Section~2.5 describes our own attempt at a related, lighter-weight signal.
+
+\subsection{An additional feature: national-team Elo}
+Beyond the Transfermarkt panel, we build one further feature ourselves: an
+\textbf{Elo rating of the player's national team} at the time of the
+transfer, as a proxy for the international reputation a generic club-level
+feature cannot capture. We reconstruct it from the complete history of
+international fixtures since 1872
+(\href{https://github.com/martj42/international_results}{\texttt{martj42/international\_results}},
+updated monthly), replaying roughly 50{,}000 matches in chronological order
+with the standard World Football Elo method: a home-advantage adjustment, a
+goal-difference weight, and a match-importance factor (World Cup $>$
+qualifiers $>$ friendlies). Each transfer is matched to its player's
+nationality and the exact transfer date --- never a future match --- giving
+100\% coverage. Tested strictly out-of-sample before being adopted, it
+improves \emph{every} metric we track (test $R^2$ 0.825$\to$0.826, median
+error 37.5\%$\to$37.1\%); two related refinements, a club-level Elo for the
+selling/buying clubs and an individual player rating via adjusted plus-minus
+on lineup data, were also tested and discarded for lack of a net gain (see
+Section~5.4).
 
 % ======================================================================
 \section{The Methods}
@@ -256,8 +274,8 @@ $\texttt{log\_spread} = \ln(\text{fee}) - \ln(\text{market value})$:
 We compare two families (Table~\ref{tab:models}): regularised linear models,
 as an interpretable baseline, and tree-based ensembles, better suited to the
 non-linear, interaction-heavy relationships we expect between e.g.\ age,
-recent form and league. All models receive the same 43 features (after
-encoding); the imputation and scaling needed by the linear models are fit on
+recent form and league. All models receive the same 45 features (after
+encoding, including the national-team Elo from Section~2.5); the imputation and scaling needed by the linear models are fit on
 the training fold only, inside a \texttt{scikit-learn} pipeline, to avoid any
 leakage from the validation folds.
 
@@ -303,8 +321,8 @@ penalising large leaf weights through an $\ell_2$ term
 tree's small correction.
 
 \textbf{Why XGBoost specifically.} All four boosted-tree implementations we
-tried land within a narrow band (test $R^2$(log fee) between 0.821 and
-0.825, Table~\ref{tab:results}), so no single one is categorically the right
+tried land within a narrow band (test $R^2$(log fee) between 0.822 and
+0.826, Table~\ref{tab:results}), so no single one is categorically the right
 choice; the decision came down to three practical points. First, like
 LightGBM, HistGradientBoosting and CatBoost --- but unlike Random Forest ---
 XGBoost handles missing values natively, which matters here because several
@@ -405,11 +423,11 @@ metric we track, and is the model deployed in the product.
 \toprule
 Model & $R^2$(log fee) & MAE (\texteuro{}M) & RMSE (\texteuro{}M) & Med.\ \% error & $\pm$30\% \\
 \midrule
-\textbf{XGBoost (tuned)} & \textbf{0.825} & \textbf{1.65} & \textbf{3.65} & \textbf{37.5\%} & \textbf{39.9\%} \\
-LightGBM & 0.822 & 1.67 & 3.68 & 38.2\% & 39.0\% \\
-HistGradientBoosting & 0.821 & 1.65 & 3.60 & 38.5\% & 39.4\% \\
-Random Forest & 0.816 & 1.70 & 3.79 & 39.0\% & 39.4\% \\
-RidgeCV (linear) & 0.805 & 1.82 & 4.26 & 40.7\% & 37.3\% \\
+\textbf{XGBoost (tuned + Elo)} & \textbf{0.826} & \textbf{1.64} & \textbf{3.63} & \textbf{37.1\%} & \textbf{40.9\%} \\
+HistGradientBoosting & 0.823 & 1.65 & 3.62 & 38.3\% & 40.4\% \\
+LightGBM & 0.822 & 1.66 & 3.66 & 38.1\% & 40.0\% \\
+Random Forest & 0.816 & 1.70 & 3.76 & 37.9\% & 40.2\% \\
+RidgeCV (linear) & 0.806 & 1.81 & 4.20 & 40.3\% & 37.6\% \\
 \midrule
 \emph{Transfermarkt alone (benchmark)} & 0.738 & 1.89 & 4.09 & 47.1\% & 36.0\% \\
 \bottomrule
@@ -417,21 +435,23 @@ RidgeCV (linear) & 0.805 & 1.82 & 4.26 & 40.7\% & 37.3\% \\
 \end{table}
 
 \noindent The tuned XGBoost model improves $R^2$ on the log fee from 0.738 to
-0.825, cuts the median pricing error from 47.1\% to 37.5\%, and
-\textbf{beats the Transfermarkt value on 60.2\% of the test transfers}.
-Hyperparameter tuning itself contributed only a modest share of this gain
-(test MAE on \texttt{log\_spread} improved from 0.513 to 0.509): most of the
-value comes from using a non-linear model at all, not from tuning it further.
+0.826, cuts the median pricing error from 47.1\% to 37.1\%, and
+\textbf{beats the Transfermarkt value on 60.8\% of the test transfers}.
+Hyperparameter tuning and the national-team Elo feature (Section~2.5) each
+contributed only a modest share of this gain (test MAE on
+\texttt{log\_spread} improved from 0.513 at baseline to 0.509 after tuning
+and 0.507 after adding Elo): most of the value comes from using a non-linear
+model at all, not from these later refinements.
 
 \subsection{Where the product helps the most}
 Figure~\ref{fig:tier} breaks the comparison down by Transfermarkt valuation
 tier. The naive benchmark is worst precisely where the stakes are highest for
 a club with a limited budget: transfers below \texteuro{}1M are mispriced by a
-median of 60\% if one trusts Transfermarkt alone, against 47\% with our
+median of 60\% if one trusts Transfermarkt alone, against 45\% with our
 model. For the largest transfers (above \texteuro{}15M), the market is already
 fairly efficient (both the benchmark and the model are accurate), but our
 model still raises the share of transfers priced within $\pm 30\%$ of the
-truth from 62\% to 69\%.
+truth from 62\% to 71\%.
 
 \begin{figure}[H]
 \centering
@@ -487,31 +507,42 @@ exceptions:
 negotiating leverage, a release clause, or a club's idiosyncratic urgency to
 sell or buy --- these are deal-specific facts absent from the data, and they
 are plausibly a large part of the roughly 35--40\% of transfers that remain
-outside our $\pm 30\%$ band. We tested two natural ways to close this
-remaining gap and report them for completeness, without recommending either
-for production: (i) a post-hoc isotonic calibration of the bias, which helps
-the majority of segments but makes the goalkeeper and La Liga bias \emph{worse},
-because it learns a single, global correction; and (ii) a small neural
-network with learned club embeddings, intended to capture club-specific
-pricing behaviour implicitly --- it under-performs XGBoost ($R^2=0.812$) and
-does not close the La Liga gap, most likely because the $\sim$1{,}900
-distinct clubs in the training data leave too few transfers per club for a
-meaningful embedding. Both experiments, and the reasoning behind rejecting
-them, are available in the code repository.
+outside our $\pm 30\%$ band. Beyond the national-team Elo we adopted
+(Section~2.5), we tested four further natural ways to close this remaining
+gap and report them for completeness, without recommending any for
+production: (i) a post-hoc isotonic calibration of the bias, which helps the
+majority of segments but makes the goalkeeper and La Liga bias \emph{worse},
+because it learns a single, global correction; (ii) a small neural network
+with learned club embeddings, intended to capture club-specific pricing
+behaviour implicitly --- it under-performs XGBoost ($R^2=0.812$) and does not
+close the La Liga gap, most likely because the $\sim$1{,}900 distinct clubs
+in the training data leave too few transfers per club for a meaningful
+embedding; (iii) an equivalent Elo rating for the selling and buying clubs
+themselves, which only covers fixtures from 2012 onward (63--72\% of
+transfers) and, once added, trades a marginally higher $R^2$ for a
+\emph{worse} median error than the national-team Elo alone; and (iv) an
+individual player rating via ridge-regularised adjusted plus-minus on
+lineup data (102{,}000 players, 81{,}000 matches) --- even a version
+deliberately biased in its own favour (fit on each player's entire career,
+including matches after the transfer being predicted) failed to beat the
+current feature set. All four experiments, and the reasoning behind
+rejecting them, are available in the code repository.
 
 % ----------------------------------------------------------------------
 \section*{Conclusion}
 % ----------------------------------------------------------------------
-A tuned XGBoost model, evaluated with a strict chronological split to avoid
-any look-ahead bias, turns the industry's naive Transfermarkt valuation into
-a materially better, consistently reliable pricing signal: $R^2$ rises from
-0.738 to 0.825, the median pricing error falls from 47\% to 37\%, and the
-gain holds across every segment of time we tested. The clearest next step is
-not more model complexity --- tuning, calibration and even a neural network
-all failed to move the needle much further --- but \textbf{richer data}:
-club-level financial indicators (debt, Financial Fair Play status) to
-explain the La Liga gap, and contractual details (release clauses, contract
-length) to narrow the remaining unexplained variance.
+A tuned XGBoost model, enriched with a national-team Elo feature and
+evaluated with a strict chronological split to avoid any look-ahead bias,
+turns the industry's naive Transfermarkt valuation into a materially better,
+consistently reliable pricing signal: $R^2$ rises from 0.738 to 0.826, the
+median pricing error falls from 47\% to 37\%, and the gain holds across every
+segment of time we tested. The clearest next step is not more model
+complexity --- tuning, calibration, a neural network, and two further Elo-
+and rating-based features all failed to move the needle much further ---
+but \textbf{richer data}: club-level financial indicators (debt, Financial
+Fair Play status) to explain the La Liga gap, and contractual details
+(release clauses, contract length) to narrow the remaining unexplained
+variance.
 
 \section*{References}
 \begin{itemize}[leftmargin=1.4em]
@@ -526,11 +557,12 @@ length) to narrow the remaining unexplained variance.
     \item davidcariboo (2024). Player Scores [Data set]. Kaggle.
     \url{https://www.kaggle.com/datasets/davidcariboo/player-scores}
     (primary dataset used in this project, see Section 2).
-    \item martj42 (2019). International football results from 1872 to 2017
-    [Data set]. Kaggle.
-    \url{https://www.kaggle.com/datasets/martj42/international-football-results-from-1872-to-2017}
-    (not used in the current pipeline; a candidate source for a future
-    ``opposition strength'' feature, see Section 2.4).
+    \item martj42 (2024). International football results, 1872--present
+    [Data set]. GitHub, updated monthly.
+    \url{https://github.com/martj42/international_results}
+    (used to build the national-team Elo feature, see Section 2.5; we use
+    this continuously-updated source rather than the same author's frozen
+    2017 Kaggle snapshot, which would not cover our 2025--2026 test period).
     \item \textit{[To be completed: course reference(s) in data science
     followed by Camille Auvity and Martin Loeul --- institution and exact
     course title(s)]}.
@@ -555,9 +587,10 @@ main uses were:
     the underlying modelling logic;
     \item \textbf{Extending the analysis}: implementing the hyperparameter
     search (\texttt{tune\_models.py}), the segment- and time-based error
-    analysis (\texttt{error\_analysis.py}), and the two rejected refinements
-    discussed in Section 5.4 (isotonic calibration, the club-embedding
-    neural network);
+    analysis (\texttt{error\_analysis.py}), the national-team Elo feature
+    adopted in Section~2.5, and the four rejected refinements discussed in
+    Section 5.4 (isotonic calibration, the club-embedding neural network,
+    club-level Elo, and the individual player rating);
     \item \textbf{Critiquing our own results}: at several points the
     assistant flagged that a conclusion drawn from the \emph{mean} signed
     error was an artefact of outliers and re-derived it with the median,
