@@ -147,9 +147,8 @@ selling club to a buying club on a given date), augmented with:
     age, share of foreign players, number of national-team players, league,
     confederation, net transfer spending).
 \end{itemize}
-This gives \textbf{58 raw fields} before any feature engineering (well above
-the 15-feature requirement), spanning transfers from \textbf{1 January 2005 to
-1 January 2027}.
+This gives \textbf{58 raw fields} before any feature engineering, spanning
+transfers from \textbf{1 January 2005 to 1 January 2027}.
 
 \subsection{Descriptive statistics}
 After keeping only transfers with a disclosed, strictly positive fee and a
@@ -208,8 +207,9 @@ other leagues combined.
 \centering
 \includegraphics[width=0.55\linewidth]{figures/log_spread_distribution.png}
 \caption{Distribution of the target variable, $\log(\text{fee}/\text{market value})$,
-after trimming. Centred near zero (fee close to market value), with fatter
-tails on the premium side.}
+after trimming. Centred near zero (fee close to market value), with a
+slightly heavier, longer tail on the discount side (skewness $=-0.04$) than
+on the premium side.}
 \label{fig:target_dist}
 \end{figure}
 
@@ -284,7 +284,7 @@ leakage from the validation folds.
 \caption{Models compared, and the key assumption each one makes about the data.}
 \label{tab:models}
 \small
-\begin{tabular}{@{}p{3.3cm}p{5.4cm}p{6cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm}p{5.0cm}p{5.4cm}@{}}
 \toprule
 Model & What it assumes & Why we include it \\
 \midrule
@@ -295,7 +295,7 @@ Huber regression & Linear, but down-weights large residuals & Robust
 baseline against fee outliers \\
 Random Forest & Non-linear, no distributional assumption; needs imputed
 inputs & Captures interactions without manual feature crossing \\
-HistGradientBoosting, LightGBM, XGBoost, CatBoost & Non-linear,
+HistGradientBoosting, LightGBM, \mbox{XGBoost}, \mbox{CatBoost} & Non-linear,
 sequentially corrects residuals; handles missing values natively &
 State of the art on tabular data of this size; our main candidates \\
 \bottomrule
