@@ -1,11 +1,11 @@
 Player,transfer_season,name_from,name_to,TM_Val (€M),Pred_Fee (€M),Actual_Fee (€M),TM_Err (%),Model_Err (%),Beat_TM
-Rocco Reitz,26/27,Borussia Mönchengladbach,RB Leipzig,20.0,14.59,20.0,0.0,27.04,False
-Edon Zhegrova,25/26,LOSC Lille,Juventus FC,25.0,21.2,15.5,61.29,36.78,True
-Luka Vuskovic,25/26,HNK Hajduk Split,Tottenham Hotspur,12.0,16.88,11.0,9.09,53.44,False
-Tobías Ramírez,25/26,Asociación Atlética Argentinos Juniors,Club Atlético River Plate,2.5,3.12,4.3,41.86,27.54,True
-Jemmes,25/26,Mirasol Futebol Clube,Fluminense Football Club,1.5,1.44,3.6,58.33,60.05,False
-Souleymane Faye,25/26,,Granada CF,0.5,0.98,3.6,86.11,72.9,True
-Vaclav Sejk,25/26,SC Heerenveen,"SK Sigma Olomouc, a.s.",0.9,1.17,1.8,50.0,35.2,True
-Redouane Berkane,25/26,,,0.8,0.64,0.65,23.08,1.82,True
-Noel Buck,24/25,New England Revolution,San Jose Earthquakes,2.0,1.65,0.53,277.36,210.65,True
-Iyad Mohamed,24/25,,Casa Pia AC,0.6,0.34,0.1,500.0,240.76,True
+Rocco Reitz,26/27,Borussia Mönchengladbach,RB Leipzig,20.0,14.07,20.0,0.0,29.65,False
+Edon Zhegrova,25/26,LOSC Lille,Juventus FC,25.0,20.96,15.5,61.29,35.26,True
+Luka Vuskovic,25/26,HNK Hajduk Split,Tottenham Hotspur,12.0,16.76,11.0,9.09,52.4,False
+Tobías Ramírez,25/26,Asociación Atlética Argentinos Juniors,Club Atlético River Plate,2.5,3.47,4.3,41.86,19.26,True
+Jemmes,25/26,Mirasol Futebol Clube,Fluminense Football Club,1.5,1.49,3.6,58.33,58.74,False
+Souleymane Faye,25/26,,Granada CF,0.5,0.87,3.6,86.11,75.71,True
+Vaclav Sejk,25/26,SC Heerenveen,"SK Sigma Olomouc, a.s.",0.9,1.11,1.8,50.0,38.18,True
+Redouane Berkane,25/26,,,0.8,0.61,0.65,23.08,6.81,True
+Noel Buck,24/25,New England Revolution,San Jose Earthquakes,2.0,1.86,0.53,277.36,251.55,True
+Iyad Mohamed,24/25,,Casa Pia AC,0.6,0.34,0.1,500.0,239.07,True
