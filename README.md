@@ -44,6 +44,11 @@ chaque exécution de `main.py`. Exemples :
 ├── error_analysis.py       # Script optionnel : analyse d'erreurs par segment et dans le temps
 ├── calibrate_model.py      # Script optionnel : test de calibration isotonique (résultat nuancé)
 ├── club_embedding_nn.py    # Script optionnel : réseau de neurones avec embeddings de club
+├── test_elo_feature.py     # Script optionnel : test de l'Elo national (intégré depuis dans main.py)
+├── test_club_elo_feature.py # Script optionnel : test de l'Elo de club (résultat nuancé, pas retenu)
+├── test_player_rating_feature.py # Script optionnel : note individuelle par joueur (pas retenu)
+├── plot_experiments_summary.py   # Graphiques consolidés des expériences Elo/rating
+├── EXPERIMENTS_LOG.md      # Bilan détaillé des pistes testées (Elo national/club, note joueur)
 ├── src/
 │   ├── config.py            # Chemins et constantes
 │   ├── data_loading.py      # Chargement + fusion clubs / transfer_panel
@@ -58,7 +63,8 @@ chaque exécution de `main.py`. Exemples :
 │   ├── error_analysis.py     # Segmentation de l'erreur (position/âge/championnat/temps)
 │   ├── calibration.py        # Calibration isotonique XGBoost (fit/calib/test chronologiques)
 │   ├── neural_net.py         # Réseau de neurones + embeddings de club (PyTorch)
-│   └── elo.py                 # Elo de l'équipe nationale du joueur (feature du pipeline principal)
+│   ├── elo.py                 # Elo national/club du joueur (feature du pipeline principal)
+│   └── player_rating.py      # Note individuelle par joueur (plus-minus ajusté, pas retenu)
 ├── outputs/
 │   ├── figures/              # PNG générés par le pipeline
 │   └── tables/                # CSV des tableaux de résultats
@@ -90,10 +96,28 @@ Le pipeline a besoin de 3 fichiers dans `transfermarkt data/` :
 
 Ces trois fichiers sont inclus dans le dépôt (ils ne pèsent que quelques
 dizaines de Mo au total). Les autres fichiers bruts de `transfermarkt data/`
-(appearances, game_events, game_lineups, transfers, valuations...) ne sont
-**pas utilisés** par ce pipeline et sont exclus du dépôt (voir `.gitignore`) —
-ils peuvent être retéléchargés via `kagglehub.dataset_download("davidcariboo/player-scores")`
-si besoin pour reconstruire `transfer_panel.csv` à partir de zéro.
+(appearances, game_events, transfers, valuations...) ne sont **pas utilisés**
+par le pipeline principal (`main.py`) et sont exclus du dépôt (voir
+`.gitignore`) — ils peuvent être retéléchargés via
+`kagglehub.dataset_download("davidcariboo/player-scores")` si besoin pour
+reconstruire `transfer_panel.csv` à partir de zéro.
+
+**Exception** : deux scripts optionnels (expériences rejetées, voir plus bas)
+ont besoin de deux de ces fichiers bruts, trop volumineux pour être inclus
+dans le dépôt (~200 Mo et ~415 Mo) :
+- `games.csv` (résultats de matchs de clubs) — utilisé par
+  [`test_club_elo_feature.py`](test_club_elo_feature.py) pour calculer un Elo
+  de club ;
+- `game_lineups.csv` (compositions d'équipe) — utilisé par
+  [`test_player_rating_feature.py`](test_player_rating_feature.py) pour la
+  note individuelle par joueur.
+
+Ces deux scripts ne sont **pas nécessaires** pour reproduire les résultats du
+pipeline principal (`main.py`) ni le rapport — ils ne servent qu'à documenter
+deux pistes testées et écartées (voir `EXPERIMENTS_LOG.md`). Pour les
+relancer, téléchargez les deux fichiers manquants via
+`kagglehub.dataset_download("davidcariboo/player-scores")` et placez-les
+dans `transfermarkt data/`.
 
 Le pipeline utilise aussi `international_results_data/results.csv` et
 `shootouts.csv` — l'historique complet des matchs internationaux depuis 1872
@@ -146,14 +170,18 @@ sélection, pourrait expliquer une partie du prix payé au-delà de ses seules
 statistiques de club.
 
 Testée rigoureusement hors échantillon avant d'être intégrée (voir
-`feature/national-team-elo` dans l'historique Git) : gain cohérent sur
+[`test_elo_feature.py`](test_elo_feature.py)) : gain cohérent sur
 **toutes** les métriques (R² 0.825→0.826, erreur médiane 37.45%→37.13%,
 100% de couverture). Deux pistes voisines ont aussi été testées et
 **écartées** faute de gain net : un Elo équivalent pour les clubs vendeur/
-acheteur (couverture incomplète, résultats mitigés), et une note individuelle
-par joueur via une régression ridge sur les compositions d'équipe (aucun
+acheteur ([`test_club_elo_feature.py`](test_club_elo_feature.py), couverture
+incomplète, résultats mitigés), et une note individuelle par joueur via une
+régression ridge sur les compositions d'équipe
+([`test_player_rating_feature.py`](test_player_rating_feature.py), aucun
 gain, même en testant volontairement une version biaisée en sa faveur) —
-détails dans `EXPERIMENTS_LOG.md`.
+détails complets dans [`EXPERIMENTS_LOG.md`](EXPERIMENTS_LOG.md). Ces deux
+derniers scripts ont besoin de `games.csv` / `game_lineups.csv` (voir section
+Données ci-dessus).
 
 ## Tuning des hyperparamètres (optionnel)
 
