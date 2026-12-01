@@ -19,11 +19,11 @@ facilement et partagé sur Git.
 | Approche | R² sur log(Montant) | Erreur médiane sur le montant |
 |---|---|---|
 | Transfermarkt seul | 0.738 | ~47.1 % |
-| **XGBoost (meilleur modèle, hyperparamètres tunés)** | **0.825** | **~37.5 %** |
+| **XGBoost (meilleur modèle, hyperparamètres tunés + Elo national)** | **0.826** | **~37.1 %** |
 
 (voir le détail complet, modèle par modèle, dans `outputs/tables/final_fee_comparison.csv`)
 
-Le modèle bat la valeur Transfermarkt sur **~60 % des transferts** du jeu de test
+Le modèle bat la valeur Transfermarkt sur **~61 % des transferts** du jeu de test
 (chronologique, 20 % des transferts les plus récents). Le gain est le plus net
 sur les gros transferts (> 15 M€) et les transferts "stars" (> 25 M€).
 
@@ -57,11 +57,13 @@ chaque exécution de `main.py`. Exemples :
 │   ├── tuning.py             # Grilles de recherche + comparaison baseline/tuné/benchmark
 │   ├── error_analysis.py     # Segmentation de l'erreur (position/âge/championnat/temps)
 │   ├── calibration.py        # Calibration isotonique XGBoost (fit/calib/test chronologiques)
-│   └── neural_net.py         # Réseau de neurones + embeddings de club (PyTorch)
+│   ├── neural_net.py         # Réseau de neurones + embeddings de club (PyTorch)
+│   └── elo.py                 # Elo de l'équipe nationale du joueur (feature du pipeline principal)
 ├── outputs/
 │   ├── figures/              # PNG générés par le pipeline
 │   └── tables/                # CSV des tableaux de résultats
-├── transfermarkt data/       # Données (voir ci-dessous)
+├── transfermarkt data/       # Données Transfermarkt (voir ci-dessous)
+├── international_results_data/  # Résultats de matchs internationaux (pour l'Elo national)
 ├── players data.ipynb         # Notebook original (exploration)
 └── requirements.txt
 ```
@@ -93,6 +95,13 @@ dizaines de Mo au total). Les autres fichiers bruts de `transfermarkt data/`
 ils peuvent être retéléchargés via `kagglehub.dataset_download("davidcariboo/player-scores")`
 si besoin pour reconstruire `transfer_panel.csv` à partir de zéro.
 
+Le pipeline utilise aussi `international_results_data/results.csv` et
+`shootouts.csv` — l'historique complet des matchs internationaux depuis 1872
+([martj42/international_results](https://github.com/martj42/international_results),
+mis à jour mensuellement), utilisé pour calculer l'Elo de l'équipe nationale
+du joueur (voir ci-dessous). Ces fichiers sont inclus dans le dépôt (quelques
+Mo au total).
+
 ## Lancer le projet
 
 ```bash
@@ -123,6 +132,28 @@ données fait ~17 000 transferts avec un montant connu).
 5. **Évaluation** : MAE/RMSE/R² sur `log_spread`, classification binaire
    (prime vs. décote par rapport à la valeur Transfermarkt), erreur en € sur
    le montant final, et analyse par tranche de valorisation du joueur.
+
+## Feature additionnelle : Elo de l'équipe nationale du joueur
+
+En plus des features du panel Transfermarkt, le pipeline calcule l'**Elo de
+l'équipe nationale du joueur** (méthode Elo standard : avantage du terrain,
+poids selon l'écart de buts, importance du match) à partir de l'historique
+complet des matchs internationaux depuis 1872, et l'attache à chaque
+transfert à la date exacte du transfert (`src/elo.py`). Idée reprise d'une
+étude académique sur la valorisation des transferts (Poli, Besson & Ravenel,
+2024) : la réputation d'un joueur international, via la force de sa
+sélection, pourrait expliquer une partie du prix payé au-delà de ses seules
+statistiques de club.
+
+Testée rigoureusement hors échantillon avant d'être intégrée (voir
+`feature/national-team-elo` dans l'historique Git) : gain cohérent sur
+**toutes** les métriques (R² 0.825→0.826, erreur médiane 37.45%→37.13%,
+100% de couverture). Deux pistes voisines ont aussi été testées et
+**écartées** faute de gain net : un Elo équivalent pour les clubs vendeur/
+acheteur (couverture incomplète, résultats mitigés), et une note individuelle
+par joueur via une régression ridge sur les compositions d'équipe (aucun
+gain, même en testant volontairement une version biaisée en sa faveur) —
+détails dans `EXPERIMENTS_LOG.md`.
 
 ## Tuning des hyperparamètres (optionnel)
 

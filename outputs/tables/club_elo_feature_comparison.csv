@@ -1,0 +1,8 @@
+Model,MAE (log_spread),RMSE (log_spread),R2,Median Fee % Error
+XGBoost (+ national + to_club_elo),0.5069,0.6503,0.2941,37.6473
+XGBoost (+ national Elo only),0.5074,0.6537,0.2868,37.1322
+XGBoost (+ national + club Elo),0.5078,0.6517,0.2911,38.02
+XGBoost (current features),0.5086,0.655,0.284,37.451
+XGBoost (+ to_club_elo only),0.5091,0.6519,0.2906,38.3798
+"XGBoost (+ club Elo only, both clubs)",0.5093,0.6526,0.2892,38.3113
+XGBoost (+ from_club_elo only),0.5099,0.656,0.2817,37.5815

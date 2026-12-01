@@ -9,7 +9,7 @@ Usage:
 
 import pandas as pd
 
-from src import data_loading, dataset, eda, evaluation, examples, features, models, tier_models
+from src import data_loading, dataset, eda, elo, evaluation, examples, features, models, tier_models
 from src.config import TABLES_DIR
 
 
@@ -19,6 +19,15 @@ def main():
     print("=" * 70)
     transfer_full = data_loading.build_transfer_full()
     transfer_full = features.build_feature_table(transfer_full)
+
+    print("\n" + "=" * 70)
+    print("1bis. Feature du pays du joueur : Elo de l'équipe nationale")
+    print("=" * 70)
+    national_elo_history = elo.compute_elo_history(elo.load_match_results())
+    national_elo_series = elo.attach_elo_feature(transfer_full, national_elo_history)
+    transfer_full["player_nation_elo"] = national_elo_series
+    transfer_full["is_missing_player_nation_elo"] = national_elo_series.isna().astype(float)
+    print(f"Couverture : {national_elo_series.notna().mean():.1%} des transferts")
 
     print("\n" + "=" * 70)
     print("2. Analyse exploratoire (corrélations, distribution de log_spread)")

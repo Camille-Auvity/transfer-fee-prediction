@@ -1,0 +1,4 @@
+Model,R2 (log_fee),R2 (EUR fee),MAE (EUR M),RMSE (EUR M),Median % Err,Within ±20%,Within ±30%
+XGBoost (+ national-team Elo),0.826,0.868,1.646,3.636,37.232,26.65,40.673
+XGBoost (current features),0.825,0.867,1.646,3.645,37.451,25.984,39.943
+Transfermarkt Alone (spread=0),0.738,0.833,1.888,4.088,47.059,23.668,35.977

@@ -1,11 +1,11 @@
 Model,MAE (log_spread),RMSE (log_spread),R2,Median Fee % Error
-XGBoost (Pseudo-Huber),0.5086,0.655,0.284,37.451
-HistGradientBoosting (MAE),0.5138,0.6627,0.2669,38.6539
-LightGBM (Huber),0.5157,0.6614,0.2698,38.1705
-CatBoost (Huber),0.5175,0.6633,0.2658,38.857
-Blend (30% Ridge + 70% LightGBM),0.5197,0.6659,0.2599,38.7758
-RandomForest,0.5223,0.6718,0.2468,38.9698
-HuberRegressor,0.5415,0.6932,0.1979,40.5729
-RidgeCV,0.5427,0.693,0.1985,40.6888
-ElasticNetCV,0.5428,0.6939,0.1963,40.4348
+XGBoost (Pseudo-Huber),0.5074,0.6537,0.2868,37.1322
+HistGradientBoosting (MAE),0.5117,0.6603,0.2723,38.2896
+LightGBM (Huber),0.5142,0.6608,0.2711,38.0551
+CatBoost (Huber),0.5149,0.6619,0.2687,38.2329
+Blend (30% Ridge + 70% LightGBM),0.5178,0.6645,0.263,38.4309
+RandomForest,0.5225,0.6723,0.2456,37.875
+HuberRegressor,0.5396,0.6913,0.2024,40.3526
+ElasticNetCV,0.541,0.6918,0.2011,40.4692
+RidgeCV,0.541,0.691,0.203,40.3454
 Dummy (Median),0.6085,0.7965,-0.059,46.6288
