@@ -480,12 +480,26 @@ drifting.}
 \end{figure}
 
 \subsection{What drives the predictions, and what cannot be claimed}
-Feature-importance analysis (not shown in detail here for space) confirms
-that the Transfermarkt value itself, the player's age and recent playing
-time, and the buying club's league are the dominant drivers --- the model
-mostly \emph{refines} the existing valuation rather than replacing it with
-an unrelated signal, which is reassuring for an industry user who already
-trusts Transfermarkt as a starting point.
+Figure~\ref{fig:pareto} shows the Pareto chart of feature importance for the
+tuned XGBoost model: bars give each feature's share of total importance
+(gain), and the line gives the cumulative share across the top 15 features.
+The buying club's league (both specific leagues and broader confederations),
+the player's age at transfer, and signals tied to the previous transfer and
+current market value dominate --- the model mostly \emph{refines} the
+existing valuation rather than replacing it with an unrelated signal, which
+is reassuring for an industry user who already trusts Transfermarkt as a
+starting point. No single feature dominates: the top 15 (out of 45) features
+already account for the large majority of the model's total importance, with
+a long tail of minor contributors beyond that.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/feature_importance_pareto.png}
+\caption{Pareto chart of feature importance (XGBoost, top 15 of 45
+features): bars show each feature's share of total importance, the line
+shows the cumulative share.}
+\label{fig:pareto}
+\end{figure}
 
 Looking at the \emph{median} (rather than the mean, which a handful of
 very cheap, highly mis-priced transfers would distort) signed error by
