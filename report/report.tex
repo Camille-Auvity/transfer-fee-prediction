@@ -624,38 +624,61 @@ A representative sample of the prompts used with the AI assistant during
 the project, grouped by sub-team rather than by individual.
 
 \textbf{Quantitative / modelling sub-team:}
-\begin{itemize}[leftmargin=1.4em]
-    \item ``I've heard that adding variables naturally increases $R^2$, what
-    do you think? It can also add noise --- wouldn't removing some unhelpful
-    features be better, and wouldn't it highlight our new variable more?''
-    \item ``If we touch this again later, I'd like us to create a branch
-    first, so we don't lose everything if it doesn't work.''
-    \item ``Can you compare \texttt{RandomizedSearchCV} vs.\ \texttt{GridSearchCV}
-    for tuning XGBoost on about 15k rows, and explain why one is preferable
-    here in terms of computation cost?''
-    \item ``We use a 5-fold \texttt{TimeSeriesSplit} for tuning --- explain
-    why a classic k-fold would not work here.''
-    \item ``How do you compute an Elo rating for national teams from a match
-    history, with an importance weighting depending on the competition
-    (World Cup vs.\ friendly)?''
-    \item ``Feature pruning (removing the 10--15 least important variables)
-    gives mixed results --- help me structure a rigorous before/after
-    comparison on the test set.''
-\end{itemize}
+
+\begin{quote}\small\ttfamily\raggedright
+``ok so can you look first at the raw Transfermarkt tables (players, clubs,
+transfers, valuations) and at our notebook `players data.ipynb' --- don't
+touch the modelling logic yet, just read through it. we already did a first
+pass ourselves and noticed the fee and market value are super right-skewed,
+a few transfers above 100M\texteuro{} basically break the raw scale, and
+comparing mean error across groups is misleading because of that, so we
+want to model the log-ratio of fee to market value instead of the raw fee.
+for the models we don't want to just pick one, we want to compare a few:
+RidgeCV and ElasticNetCV as a simple linear baseline (ElasticNet also does
+feature selection on its own), HuberRegressor as a linear one but robust to
+the outlier transfers, RandomForest as a non-linear baseline, and then
+HistGradientBoosting, LightGBM, XGBoost and CatBoost as the boosted trees,
+because we think the link between a player's profile and the premium paid
+isn't additive (a short remaining contract should hurt a squad player way
+more than a star) and boosted trees pick up on that + handle missing values
+on their own. so here's what we want you to do: 1) turn the notebook into a
+proper `src/' package + a `main.py', same logic, just cleaner structure; 2)
+keep our chronological train/test split exactly as is, it's a panel over
+time so a random split would leak the future into training; 3) save every
+table/figure the notebook makes into `outputs/tables' and `outputs/figures'
+so we can double check nothing changed; 4) write us a README explaining the
+pipeline for the rest of the group. if you want to change anything outside
+that, ask us first.''
+\end{quote}
+
+\begin{quote}\small\ttfamily\raggedright
+``we want to test if adding a national-team Elo rating actually helps the
+model, on top of what we already have. here's the plan: 1) make a new
+branch first so we don't risk breaking the current pipeline; 2) build the
+Elo history from the international match results data, using the standard
+World Football Elo formula (home advantage, goal difference weight, and a
+match-importance factor depending on the competition); 3) attach each
+player's national-team Elo at the date of their transfer as a new feature,
+don't touch anything else; 4) retrain the exact same tuned XGBoost with and
+without that one feature, same split, and compare out of sample --- give us
+R\textsuperscript{2}, median \% error AND the classification accuracy, not
+just one of them; 5) only tell us to merge it into main if the gain holds up
+out of sample and isn't just luck from one test split.''
+\end{quote}
 
 \textbf{Business / presentation sub-team:}
-\begin{itemize}[leftmargin=1.4em]
-    \item ``How would you pitch our product (a transfer fee valuation
-    engine) to a non-technical audience in two or three sentences, focusing
-    on business value rather than the model itself?''
-    \item ``Help me explain why a club or an agent would pay for this tool
-    rather than just using the free Transfermarkt valuation.''
-    \item ``Draft a slide summarising the product's limitations (59\% of
-    transfers fall outside the $\pm 30\%$ band) without it sounding like an
-    admission of failure in front of a jury.''
-    \item ``How should we structure a two-minute pitch for this project,
-    following the Product / Data / Methods / Evaluation / Limits
-    structure?''
-\end{itemize}
+
+\begin{quote}\small\ttfamily\raggedright
+``Based on the file report, I want you to create a presentation of the
+product. It should be a sales presentation, as if we wanted to sell our
+product to the clients, who are football clubs' finance teams/scouts. It
+must clearly state the product, explain on the surface the technology
+behind it. As it is a sales presentation, we must have a catchy
+introduction, maybe base it on Neymar's transfer (most expensive one in the
+history) --- you can include graphs, pictures or anything that seems
+relevant. You need to create a template (formatting etc.) that can be
+reused by our quant team, that will present all the technology and the
+different parameters used, after us. It should be a pptx file at the end.''
+\end{quote}
 
 \end{document}
